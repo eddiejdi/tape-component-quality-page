@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tape Component Quality</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Tape Operations Observatory</p>
+        <h1>Qualidade real da stack de fita, sem chute.</h1>
+        <p class="lede">
+          Uma pagina executiva para enxergar, em segundos, onde a cadeia LTFS esta saudavel,
+          degradada ou quebrada: HBA, drive, software, servico e runtime.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#overview">Ver diagnostico</a>
+          <a class="btn btn-secondary" id="grafana-link" href="https://grafana.rpa4all.com" target="_blank" rel="noopener">Abrir Grafana</a>
+        </div>
+      </div>
+      <aside class="hero-panel">
+        <div class="score-ring">
+          <span class="score-label">Stack Score</span>
+          <strong id="overallScore">--</strong>
+          <span id="overallStatus">Aguardando coleta</span>
+        </div>
+        <ul class="signal-list">
+          <li><span class="signal pass"></span>Pass: pronto para operar</li>
+          <li><span class="signal degraded"></span>Degraded: operar com cautela</li>
+          <li><span class="signal fail"></span>Fail: bloqueio operacional</li>
+        </ul>
+      </aside>
+    </header>
+
+    <main>
+      <section class="overview" id="overview">
+        <div class="section-head">
+          <p class="eyebrow">Snapshot</p>
+          <h2>Mapa de qualidade por componente</h2>
+        </div>
+        <div class="meta-strip">
+          <div>
+            <span class="meta-label">Host</span>
+            <strong id="hostname">--</strong>
+          </div>
+          <div>
+            <span class="meta-label">Ultima coleta</span>
+            <strong id="generatedAt">--</strong>
+          </div>
+          <div>
+            <span class="meta-label">Resumo</span>
+            <strong id="summaryLine">--</strong>
+          </div>
+        </div>
+        <div class="component-grid" id="componentGrid"></div>
+      </section>
+
+      <section class="insights">
+        <div class="section-head">
+          <p class="eyebrow">Runbook</p>
+          <h2>Como ler esta pagina</h2>
+        </div>
+        <div class="insight-cards">
+          <article>
+            <h3>HBA</h3>
+            <p>Se `fc_host*` cair para `fail`, o problema esta no caminho FC antes de culpar a fita.</p>
+          </article>
+          <article>
+            <h3>Drive</h3>
+            <p>`drive_transport` e `device_nodes` mostram se o drive esta acessivel no nivel SCSI e do sistema operacional.</p>
+          </article>
+          <article>
+            <h3>Stack LTFS</h3>
+            <p>`ltfs_stack`, `tape_access` e `ltfs_service_unit` indicam se o software esta pronto para montagem e recovery.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <template id="componentCardTemplate">
+    <article class="component-card">
+      <div class="component-topline">
+        <span class="pill"></span>
+        <span class="category"></span>
+      </div>
+      <h3 class="component-name"></h3>
+      <p class="component-target"></p>
+      <strong class="component-score"></strong>
+      <p class="component-message"></p>
+    </article>
+  </template>
+
+  <script src="script.js"></script>
+</body>
+</html>
