@@ -39,9 +39,46 @@ const fallbackReport = {
   ]
 };
 
+function normalizeDate(value) {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+
+  if (typeof value === "number") {
+    const millis = value < 1e12 ? value * 1000 : value;
+    const date = new Date(millis);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return null;
+    }
+
+    if (/^\d+(\.\d+)?$/.test(trimmed)) {
+      return normalizeDate(Number(trimmed));
+    }
+
+    const date = new Date(trimmed);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  return null;
+}
+
 function formatDate(value) {
   try {
-    return new Date(value).toLocaleString("pt-BR");
+    const date = normalizeDate(value);
+    if (!date) {
+      return value;
+    }
+    return new Intl.DateTimeFormat("pt-BR", {
+      dateStyle: "short",
+      timeStyle: "medium",
+      timeZone: "America/Sao_Paulo",
+      timeZoneName: "short"
+    }).format(date);
   } catch {
     return value;
   }
@@ -51,11 +88,25 @@ function formatStatus(status) {
   return status === "pass" ? "Pass" : status === "degraded" ? "Degraded" : "Fail";
 }
 
+function getApiEndpoints() {
+  const report = window.TAPE_COMPONENT_QUALITY_API || "/api/tape/component-quality/report.json";
+  const status = window.TAPE_COMPONENT_QUALITY_STATUS_API || report.replace(/\/report(?:\.json)?$/, "/status");
+  const trigger = window.TAPE_COMPONENT_QUALITY_TRIGGER_API || report.replace(/\/report(?:\.json)?$/, "");
+  return { report, status, trigger };
+}
+
+function setLoadingState(message) {
+  document.getElementById("overallStatus").textContent = message;
+  document.getElementById("generatedAt").textContent = "Coletando agora";
+}
+
 function renderReport(report) {
   document.getElementById("overallScore").textContent = `${Math.round(report.overall_score)}`;
   document.getElementById("overallStatus").textContent = `Status ${report.overall_score >= 90 ? "Pass" : report.overall_score >= 60 ? "Degraded" : "Fail"}`;
   document.getElementById("hostname").textContent = report.hostname || "--";
-  document.getElementById("generatedAt").textContent = formatDate(report.generated_at);
+  document.getElementById("generatedAt").textContent = formatDate(
+    report.generated_at ?? report.last_run_timestamp ?? report.last_run_timestamp_seconds
+  );
   document.getElementById("summaryLine").textContent = `${report.summary.pass} pass / ${report.summary.degraded} degraded / ${report.summary.fail} fail`;
 
   const grid = document.getElementById("componentGrid");
@@ -75,17 +126,73 @@ function renderReport(report) {
   });
 }
 
-async function loadReport() {
-  const endpoint = window.TAPE_COMPONENT_QUALITY_API || "/api/tape/component-quality/report.json";
-  try {
-    const response = await fetch(endpoint, { headers: { Accept: "application/json" } });
+async function fetchReport(reportEndpoint) {
+  const response = await fetch(reportEndpoint, { headers: { Accept: "application/json" } });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+async function waitForCollection(statusEndpoint, timeoutMs = 90000) {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < timeoutMs) {
+    const response = await fetch(statusEndpoint, { headers: { Accept: "application/json" } });
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    const data = await response.json();
+
+    const status = await response.json();
+    if (status.status === "done" && status.report_available) {
+      return;
+    }
+    if (status.status === "error") {
+      throw new Error(status.error || "Falha na coleta");
+    }
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1500));
+  }
+
+  throw new Error("Timeout aguardando coleta");
+}
+
+async function triggerCollection(triggerEndpoint, statusEndpoint) {
+  const response = await fetch(triggerEndpoint, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({})
+  });
+
+  if (response.status === 409) {
+    await waitForCollection(statusEndpoint);
+    return;
+  }
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  await waitForCollection(statusEndpoint);
+}
+
+async function loadReport() {
+  const endpoints = getApiEndpoints();
+  try {
+    setLoadingState("Coletando diagnostico atual");
+    await triggerCollection(endpoints.trigger, endpoints.status);
+    const data = await fetchReport(endpoints.report);
     renderReport(data);
   } catch (_error) {
-    renderReport(fallbackReport);
+    try {
+      const data = await fetchReport(endpoints.report);
+      renderReport(data);
+    } catch {
+      renderReport(fallbackReport);
+    }
   }
 }
 

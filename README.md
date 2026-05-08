@@ -22,11 +22,18 @@ Por padrao, a pagina tenta ler o relatorio em:
 
 `/api/tape/component-quality/report.json`
 
+No carregamento, a pagina tambem tenta disparar uma nova coleta em:
+
+- `POST /api/tape/component-quality`
+- `GET /api/tape/component-quality/status`
+
 Para apontar para outra URL, defina antes do `script.js`:
 
 ```html
 <script>
   window.TAPE_COMPONENT_QUALITY_API = "https://seu-host.example/api/tape/component-quality/report";
+  window.TAPE_COMPONENT_QUALITY_TRIGGER_API = "https://seu-host.example/api/tape/component-quality";
+  window.TAPE_COMPONENT_QUALITY_STATUS_API = "https://seu-host.example/api/tape/component-quality/status";
 </script>
 ```
 
